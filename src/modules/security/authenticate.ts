@@ -1,0 +1,3 @@
+import type {FastifyRequest,FastifyReply} from 'fastify'; import {jwtVerify} from 'jose'; import {config} from '../../lib/config.js';
+export type AuthRequest=FastifyRequest&{userId?:string};
+export async function authenticate(req:AuthRequest,reply:FastifyReply){const h=req.headers.authorization;if(!h?.startsWith('Bearer '))return reply.code(401).send({error:'unauthorized'});try{const {payload}=await jwtVerify(h.slice(7),new TextEncoder().encode(config.JWT_SECRET));if(typeof payload.sub!=='string')throw Error();req.userId=payload.sub;}catch{return reply.code(401).send({error:'unauthorized'});}}

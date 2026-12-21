@@ -1,0 +1,22 @@
+{
+  "mode": "fixture",
+  "platforms": [
+    { "id": "leetcode", "name": "LeetCode", "short": "LC", "handle": "iyugx23", "rating": 1842, "label": "CONTEST RATING", "state": "synced", "className": "lc", "ago": "4m" },
+    { "id": "codeforces", "name": "Codeforces", "short": "CF", "handle": "iyugx23", "rating": 1842, "label": "SPECIALIST", "state": "synced", "className": "cf", "ago": "8m" },
+    { "id": "codechef", "name": "CodeChef", "short": "CC", "handle": "iyugx23", "rating": 1711, "label": "3★ · RATING", "state": "synced", "className": "cc", "ago": "12m" },
+    { "id": "geeksforgeeks", "name": "GeeksforGeeks", "short": "Gf", "handle": "iyugx23", "rating": 438, "label": "PROBLEMS SOLVED", "state": "synced", "className": "gfg", "ago": "18m" },
+    { "id": "atcoder", "name": "AtCoder", "short": "At", "handle": "iyugx23", "rating": 962, "label": "GRAY · RATING", "state": "synced", "className": "at", "ago": "21m" }
+  ],
+  "topics": [
+    { "name": "Arrays & Hashing", "mastery": 88, "ac": 82, "trend": "+8%" },
+    { "name": "Binary Search", "mastery": 76, "ac": 71, "trend": "+5%" },
+    { "name": "Trees & Graphs", "mastery": 64, "ac": 63, "trend": "+2%" },
+    { "name": "Greedy", "mastery": 57, "ac": 58, "trend": "−3%", "down": true },
+    { "name": "Dynamic Programming", "mastery": 43, "ac": 44, "trend": "−6%", "down": true },
+    { "name": "Strings", "mastery": 71, "ac": 69, "trend": "+4%" },
+    { "name": "Linked Lists", "mastery": 62, "ac": 61, "trend": "+1%" },
+    { "name": "Recursion", "mastery": 58, "ac": 55, "trend": "−1%", "down": true },
+    { "name": "Bit Manipulation", "mastery": 49, "ac": 52, "trend": "+3%" }
+  ],
+  "activity": [3, 6, 4, 9, 5, 7, 4, 8, 3, 10, 6, 5, 8, 11, 4, 7, 9, 5, 12, 7, 10, 4, 8, 6, 11, 9, 5, 8, 10, 7]
+}

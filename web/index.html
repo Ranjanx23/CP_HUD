@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07090f">
+  <meta name="description" content="CP HUD — your competitive programming performance cockpit.">
+  <title>CP HUD — Player Command</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css"><script src="https://accounts.google.com/gsi/client" async defer></script><script src="script.js" defer></script>
+</head>
+<body>
+  <section class="auth-gate" id="auth-gate" aria-labelledby="auth-title">
+    <div class="auth-showcase"><a class="brand auth-brand" href="#"><span class="brand-glyph">C<span>P</span></span><span>CP<span class="cyan"> HUD</span></span></a><div class="auth-copy"><p class="eyebrow">COMPETITIVE EDGE · PLAYER INTELLIGENCE</p><h1>YOUR NEXT<br><em>RANK UP</em><br>STARTS HERE.</h1><p>One command center for every arena. Track your climb, find the gaps, and show up sharper next contest.</p></div><div class="auth-preview"><div><small>PLAYER TIER</small><b>MASTER <i>↗</i></b><span class="preview-bar"><i></i></span></div><div><small>TOPIC SIGNAL</small><b>DP <i class="magenta">NEEDS FOCUS</i></b><span>43% mastery · high contest ROI</span></div><div><small>ARENAS LINKED</small><b>05 <i>PLATFORMS</i></b><span class="preview-pulse">● FIXTURE PREVIEW</span></div></div><div class="auth-orbit orbit-one"></div><div class="auth-orbit orbit-two"></div></div>
+    <div class="auth-side"><div class="auth-card"><p class="eyebrow" id="auth-mode-label">PLAYER ACCESS · SECURE SIGN IN</p><h2 id="auth-title">Welcome back.</h2><p class="auth-intro" id="auth-description">Sign in to open your competitive command center.</p><div id="google-signin" class="google-signin"></div><div class="auth-divider"><span></span> OR USE EMAIL <span></span></div><form id="auth-form"><label for="auth-email">Email address</label><input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254"><label for="auth-password">Password</label><div class="password-wrap"><input id="auth-password" type="password" autocomplete="current-password" placeholder="12 characters minimum" required minlength="12" maxlength="128"><button id="password-toggle" type="button" aria-label="Show password">SHOW</button></div><button class="forgot-link" id="forgot-password" type="button">Forgot password?</button><p class="auth-error" id="auth-error" role="alert"></p><button class="auth-submit" id="auth-submit" type="submit">SIGN IN <span>↗</span></button></form><div class="auth-divider"><span></span> NEW TO CP HUD? <span></span></div><button class="auth-switch" id="auth-switch" type="button">Create your player account <span>→</span></button><p class="auth-legal">By continuing, you agree to keep your account credentials private. <a href="#security">Security details</a></p></div><div class="auth-foot"><span>CP HUD / PLAYER IDENTITY</span><span>ENCRYPTED SESSION <i>●</i></span></div></div>
+  </section>
+  <div class="scanlines" aria-hidden="true"></div>
+  <aside class="rail">
+    <a class="brand" href="#overview" aria-label="CP HUD home"><span class="brand-glyph">C<span>P</span></span><span>CP<span class="cyan"> HUD</span></span></a>
+    <div class="rail-label">COMMAND</div>
+    <nav class="nav" aria-label="Main navigation">
+      <a class="nav-link active" href="#overview"><span>◫</span> Overview</a>
+      <a class="nav-link" href="#platforms"><span>◎</span> Platforms <b>05</b></a>
+      <a class="nav-link" href="#telemetry"><span>⌁</span> Telemetry</a>
+      <a class="nav-link" href="#coach"><span>⌖</span> Logic coach</a>
+    </nav>
+    <div class="rail-label lower-label">PLAYER</div>
+    <nav class="nav"><a class="nav-link" href="#security"><span>⛨</span> Security posture</a></nav>
+    <div class="rail-bottom"><span class="server-pulse"></span><span>DEMO SERVER<br><i>ALL SYSTEMS NOMINAL</i></span></div>
+  </aside>
+
+  <main class="main" id="overview">
+    <header class="topbar"><div class="crumb">PLAYER / <b>COMMAND CENTER</b></div><div class="top-actions"><span class="season"><i></i> SEASON 04 · ACTIVE</span><button class="icon-button" id="motion-toggle" title="Toggle motion" aria-label="Toggle motion">◉</button><button class="avatar" aria-label="Player profile">I<span>23</span></button></div></header>
+    <div class="content">
+      <section class="welcome"><div><p class="eyebrow">MONDAY, DECEMBER 21, 2026 <span>·</span> DAILY BRIEFING</p><h1>PLAYER <em>COMMAND</em></h1><p class="subline">Five arenas. One climb. Your performance, in real time.</p></div><button class="sync-button" id="sync-all"><span>⟳</span> SYNC ALL <small id="sync-time">JUST NOW</small></button></section>
+
+      <section class="hero-grid" aria-label="Player overview">
+        <article class="rank-card panel"><div class="card-cap"><span>PLAYER RANK</span><span class="live-tag"><i></i> LIVE PROFILE</span></div><div class="rank-main"><div class="rank-emblem"><div class="emblem-core">◇</div><i></i><b></b></div><div class="rank-info"><div class="rank-name" id="rank-name">MASTER</div><div class="rank-user">PLAYER // <strong>iyugx23</strong></div><div class="rank-xp"><span>RANK XP</span><b id="rank-xp">7,420 <small>/ 10,000</small></b></div><div class="xp-track"><i id="xp-fill"></i></div><div class="xp-next"><span>2,580 XP TO GRANDMASTER</span><span>LVL 38</span></div></div></div><div class="rank-metrics"><div><small>GLOBAL COMPOSITE</small><b>TOP <span>4.8%</span></b></div><div><small>SKILL INDEX</small><b>8,742 <i>↗ 2.4%</i></b></div><div><small>ACTIVE STREAK</small><b class="lime">🔥 12 <small>DAYS</small></b></div></div></article>
+        <article class="focus-card panel"><div class="card-cap"><span>DAILY OBJECTIVE</span><span class="objective-count">02 <i>/ 03</i></span></div><div class="focus-ring"><svg viewBox="0 0 120 120" aria-label="Two of three objectives complete"><circle class="ring-bg" cx="60" cy="60" r="49"/><circle class="ring-progress" cx="60" cy="60" r="49"/></svg><div><b>67<span>%</span></b><small>COMPLETE</small></div></div><p>Keep the streak alive.</p><div class="objective-list"><span class="done">✓</span><span>2 problems solved</span><b>2 / 2</b><span class="done">✓</span><span>Daily challenge</span><b>1 / 1</b><span class="pending">·</span><span>Review one mistake</span><b class="lime">READY</b></div></article>
+      </section>
+
+      <section class="platform-section" id="platforms"><div class="section-heading"><div><p class="eyebrow">ARENA CONNECTIONS</p><h2>PLATFORM <em>STATUS</em></h2></div><button class="quiet-button" id="add-handle">＋ ADD HANDLE</button></div><div class="platform-grid" id="platform-grid"></div></section>
+
+      <section class="telemetry-section" id="telemetry"><div class="section-heading"><div><p class="eyebrow">LAST 30 DAYS · CONSOLIDATED</p><h2>PERFORMANCE <em>TELEMETRY</em></h2></div><div class="period-switch"><button class="selected">30D</button><button>90D</button><button>ALL</button></div></div>
+        <div class="telemetry-grid"><article class="panel solve-panel"><div class="mini-cap">SOLVES / DAY <span class="positive">+18.6% ▲</span></div><div class="big-number">142 <span>PROBLEMS</span></div><div class="chart-wrap"><div class="chart-y"><span>12</span><span>8</span><span>4</span><span>0</span></div><div class="bar-chart" id="solve-chart" aria-label="Daily solve bar chart"></div></div><div class="chart-x"><span>01 DEC</span><span>08 DEC</span><span>15 DEC</span><span>21 DEC</span></div></article>
+          <article class="panel distribution-panel"><div class="mini-cap">DIFFICULTY DISTRIBUTION <span class="muted">TOTAL 142</span></div><div class="donut-area"><div class="donut"><div><b>142</b><small>SOLVED</small></div></div><div class="legend"><div><i class="dot easy"></i><span>Easy</span><b>48</b></div><div><i class="dot medium"></i><span>Medium</span><b>67</b></div><div><i class="dot hard"></i><span>Hard</span><b>27</b></div><div class="acceptance"><span>ACCEPTANCE</span><b>68.4%</b></div></div></div><div class="distribution-foot"><span>ATTEMPTED <b>208</b></span><span>UNIQUE SOLVED <b>129*</b></span></div></article>
+          <article class="panel contest-panel"><div class="mini-cap">RATING VELOCITY <span class="positive">+86 ▲</span></div><div class="rating-top"><b>1,842</b><span>CODEFORCES<br>RATING</span></div><div class="sparkline"><svg viewBox="0 0 320 90" preserveAspectRatio="none"><defs><linearGradient id="linefill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#00f5d4" stop-opacity=".24"/><stop offset="1" stop-color="#00f5d4" stop-opacity="0"/></linearGradient></defs><path class="area" d="M0,76 C25,69 25,57 48,60 S72,74 96,54 S126,53 144,42 S171,55 190,38 S221,43 240,25 S270,38 287,17 S306,19 320,7 V90 H0Z"/><path class="line" d="M0,76 C25,69 25,57 48,60 S72,74 96,54 S126,53 144,42 S171,55 190,38 S221,43 240,25 S270,38 287,17 S306,19 320,7"/><circle cx="320" cy="7" r="3"/></svg></div><div class="contest-foot"><span>LAST 8 CONTESTS</span><b>4 W <i>·</i> 3 L <i>·</i> 1 —</b></div></article>
+        </div>
+      </section>
+
+      <section class="lower-grid"><article class="panel topic-panel"><div class="section-heading compact"><div><p class="eyebrow">MASTERY × MOMENTUM</p><h2>TOPIC <em>TELEMETRY</em></h2></div><span class="data-note">FIXTURE SIGNALS</span></div><div class="topic-head"><span>TOPIC</span><span>MASTERY</span><span>AC RATE</span><span>TREND</span></div><div id="topic-list"></div><div class="next-topic"><div class="next-icon">⌖</div><div><small>NEXT BEST TOPIC · HIGH ROI</small><b>Dynamic Programming <span class="difficulty hard-label">MEDIUM</span></b><p>Refresh core transitions with 0/1 Knapsack.</p></div><a class="go-button" href="https://leetcode.com/problems/partition-equal-subset-sum/" target="_blank" rel="noopener noreferrer" aria-label="Open recommended LeetCode problem">↗</a></div></article>
+        <article class="panel coach-panel" id="coach"><div class="section-heading compact"><div><p class="eyebrow">CONTEST REVIEW · #1842</p><h2>LOGIC <em>COACH</em></h2></div><span class="coach-badge">AI READY</span></div><div class="coach-insight"><span class="insight-mark">!</span><div><small>BOTTLENECK DETECTED</small><b>Problem C transition</b><p>Average solve time rose to 42 min across your last 3 contests. Your WA count spikes after 25 min.</p></div></div><div class="coach-stats"><div><small>WA BURST</small><b>+34%</b></div><div><small>AVG PENALTY</small><b>684 <i>pts</i></b></div><div><small>DROP-OFF</small><b>INDEX C</b></div></div><button class="coach-cta" id="open-note">＋ LOG A MISTAKE <span>EDGE CASE · OVERFLOW · COMPLEXITY</span></button></article></section>
+
+      <section class="security-strip panel" id="security"><div class="security-icon">⛨</div><div><small>SECURITY POSTURE</small><b>DEMO MODE · LOCAL PROFILE</b></div><span>2FA <b>NOT CONFIGURED</b></span><button id="import-data">IMPORT JSON ↑</button><button id="export-data">EXPORT DATA ↓</button><input id="import-file" type="file" accept="application/json,.json" hidden></section>
+      <footer>CP HUD // PLAYER iyugx23 <span>PUBLIC PROFILE FIXTURES · DATA MAY BE SIMULATED</span></footer>
+    </div>
+  </main>
+
+  <dialog id="modal"><form method="dialog" class="modal-card"><button class="modal-close" aria-label="Close">×</button><p class="eyebrow" id="modal-kicker">PLAYER ACTION</p><h2 id="modal-title">Add arena handle</h2><div id="modal-content"></div><div class="modal-actions"><button class="quiet-button" value="cancel">CANCEL</button><button class="sync-button" id="modal-submit" value="default">CONFIRM</button></div></form></dialog>
+  <div class="toast" id="toast" role="status"></div>
+</body>
+</html>

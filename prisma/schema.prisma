@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id String @id @default(cuid())
+  passwordHash String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  emails UserEmail[]
+  sessions Session[]
+  platforms LinkedPlatform[]
+  snapshots PlatformSnapshot[]
+  contests ContestLog[]
+}
+model UserEmail {
+  id String @id @default(cuid())
+  userId String
+  email String @unique
+  isPrimary Boolean @default(false)
+  isVerified Boolean @default(false)
+  verifiedAt DateTime?
+  verificationHash String?
+  verificationExpiresAt DateTime?
+  createdAt DateTime @default(now())
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  @@index([userId, isPrimary])
+}
+model Session {
+  id String @id @default(cuid())
+  userId String
+  refreshHash String @unique
+  csrfHash String
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  @@index([userId, revokedAt])
+}
+model LinkedPlatform {
+  id String @id @default(cuid())
+  userId String
+  platform String
+  profileUrl String
+  username String
+  syncStatus String @default("pending")
+  lastSyncedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  snapshots PlatformSnapshot[]
+  @@unique([userId, platform, username])
+  @@index([userId, platform])
+}
+model PlatformSnapshot {
+  id String @id @default(cuid())
+  userId String
+  linkedPlatformId String?
+  platform String
+  username String
+  rating Int?
+  totalSubmissions Int @default(0)
+  uniqueSolved Int @default(0)
+  payload Json
+  fetchedAt DateTime @default(now())
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  linkedPlatform LinkedPlatform? @relation(fields:[linkedPlatformId], references:[id], onDelete:SetNull)
+  @@index([userId, platform, fetchedAt])
+}
+model ContestLog {
+  id String @id @default(cuid())
+  userId String
+  contestId String?
+  problemIndex String?
+  mistakeType String
+  notes String
+  createdAt DateTime @default(now())
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  @@index([userId, createdAt])
+}
+model AuditLog {
+  id String @id @default(cuid())
+  userId String?
+  action String
+  subject String?
+  ipHash String?
+  metadata Json?
+  createdAt DateTime @default(now())
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+}

@@ -1,0 +1,25 @@
+services:
+  api:
+    build: .
+    ports: ["3000:3000"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://cphud:${POSTGRES_PASSWORD:-cphud_dev_password}@postgres:5432/cphud
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+    restart: unless-stopped
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cphud
+      POSTGRES_USER: cphud
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cphud_dev_password}
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U cphud -d cphud"], interval: 5s, timeout: 5s, retries: 10}
+    volumes: ["cp-hud-db:/var/lib/postgresql/data"]
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["cp-hud-cache:/data"]
+volumes: {cp-hud-db: {}, cp-hud-cache: {}}
