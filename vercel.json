@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "outputDirectory": "web",
   "functions": {
     "api/index.ts": {
       "includeFiles": "web/**"
