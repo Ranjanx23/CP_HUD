@@ -16,6 +16,7 @@ Then apply the seed with `npm install && npm run db:seed` from a host with Node 
 
 - `POST /api/auth/register`, `/verify-email`, `/login`, `/refresh`, `/logout`
 - `GET /api/users/me`; `POST /api/users/emails`
+- Admin-only: `GET /api/admin/me`, `/overview`, `/users`, `/users/:userId`, `/audit`; `POST /api/admin/users/:userId/revoke-sessions`
 - `GET /api/platforms`; `POST /api/platforms/link`, `/sync`
 - `GET /api/analytics/overview`, `/topics`, `/recommendations`
 - `POST/GET /api/contests/log`
@@ -42,6 +43,10 @@ Import `postman/CP-HUD.postman_collection.json` into Postman. Set its access tok
 Argon2id password hashes, verified-email login, short-lived signed access tokens, hashed rotating refresh tokens, HttpOnly Strict cookies, CSRF header validation for cookie mutation, Zod request schemas, CSP/security headers, exact configured CORS origin, rate limits, ownership-scoped reads/updates, safe platform host/path parsing, no redirect following, bounded provider request timeouts, and hashed IPs in audit logs. Configure `COOKIE_SECURE=true` behind HTTPS. In production, set secure secrets, configure a real mail provider, distributed rate limits, monitoring, backups, and TLS.
 
 Platform URL parsing allows only exact provider domains and extracts usernames without fetching user-supplied URLs. Codeforces and LeetCode adapters currently fetch public APIs; CodeChef, GFG, AtCoder, and custom adapters intentionally fail closed until maintained connectors are supplied. A failed sync preserves earlier snapshots. Snapshot JSON can be supplied by an administrative/manual import process; no import route is currently exposed.
+
+## Admin control room
+
+The signed-in web dashboard shows **Control room** only when the account has a verified email matching `ADMIN_EMAIL` (defaults to `iyugx23@gmail.com`). Admin endpoints independently enforce the same server-side check on every request. The control room summarizes users, linked platforms, and active sessions; searches and pages through accounts; shows verified emails, platform sync state, and active session metadata; records audit events; and can revoke a user's sessions. It does not expose password hashes, refresh tokens, or destructive user deletion. Sign in with the allowlisted email through Google or the normal verified-email flow.
 
 ## Known implementation boundaries
 

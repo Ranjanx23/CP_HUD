@@ -80,6 +80,101 @@
   function field(labelText, input) { const wrap = document.createElement("div"); const label = document.createElement("label"); label.textContent = labelText; label.htmlFor = input.id; wrap.append(label, input); return wrap; }
   function notify(message) { const toast = $("#toast"); toast.textContent = message; toast.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove("show"), 2600); }
 
+  let adminPage = 1;
+  let adminSearchTimer;
+  const adminLimit = 25;
+  const adminNav = $("#admin-nav");
+  let adminIdentityEmail = "";
+  async function adminRequest(path, options = {}) {
+    const token = sessionStorage.getItem("cpHudAccess");
+    if (!token) throw new Error("Sign in again to use the admin panel.");
+    const response = await fetch(path, { ...options, headers: { Accept: "application/json", ...(options.headers || {}), Authorization: `Bearer ${token}` } });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(response.status === 403 ? "This signed-in account is not on the verified admin allowlist." : result.message || "The admin request could not be completed.");
+    return result;
+  }
+  async function checkAdminAccess(token) {
+    adminNav.hidden = true; $("#admin-rail-label").hidden = true;
+    if (!token) return;
+    try {
+      const response = await fetch("/api/admin/me", { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) return;
+      const identity = await response.json();
+      if (identity.isAdmin) { adminIdentityEmail = identity.email; adminNav.hidden = false; $("#admin-rail-label").hidden = false; }
+    } catch { /* an unavailable admin check never exposes the navigation */ }
+  }
+  function adminSetNotice(message, isError = false) { const node = $("#admin-notice"); node.textContent = message; node.classList.toggle("error", isError); }
+  function adminMetric(label, value) { const card = document.createElement("article"); card.className = "admin-metric"; const caption = document.createElement("small"); caption.textContent = label; const number = document.createElement("b"); number.textContent = Number(value || 0).toLocaleString(); card.append(caption, number); return card; }
+  function adminRenderAudit(items) {
+    const list = $("#admin-audit-list");
+    if (!items.length) { list.textContent = "No matching audit events."; return; }
+    list.replaceChildren(...items.map((item) => {
+      const row = document.createElement("div"); row.className = "admin-audit-row";
+      const action = document.createElement("b"); action.textContent = item.action;
+      const details = document.createElement("span"); details.textContent = [item.subject, item.userId && `user ${item.userId}`, item.metadata && JSON.stringify(item.metadata)].filter(Boolean).join(" · ") || "No additional details";
+      const date = document.createElement("time"); date.dateTime = item.createdAt; date.textContent = new Date(item.createdAt).toLocaleString();
+      row.append(action, details, date); return row;
+    }));
+  }
+  async function loadAdminAudit() {
+    const action = $("#admin-audit-filter").value;
+    const result = await adminRequest(`/api/admin/audit?limit=50${action ? `&action=${encodeURIComponent(action)}` : ""}`);
+    adminRenderAudit(result.items);
+  }
+  async function loadAdminUsers() {
+    const search = $("#admin-search").value.trim();
+    const result = await adminRequest(`/api/admin/users?page=${adminPage}&limit=${adminLimit}${search ? `&search=${encodeURIComponent(search)}` : ""}`);
+    const body = $("#admin-user-rows");
+    if (!result.items.length) { const row = document.createElement("tr"); const cell = document.createElement("td"); cell.colSpan = 5; cell.textContent = "No player accounts match this search."; row.append(cell); body.replaceChildren(row); }
+    else body.replaceChildren(...result.items.map((user) => {
+      const row = document.createElement("tr");
+      const account = document.createElement("td"); account.className = "admin-user-email"; const primary = user.emails.find((email) => email.isPrimary) || user.emails[0]; account.textContent = primary?.email || "No email";
+      if (user.emails.length > 1) { const extra = document.createElement("small"); extra.textContent = `+ ${user.emails.length - 1} linked email${user.emails.length === 2 ? "" : "s"}`; account.append(extra); }
+      const platforms = document.createElement("td"); platforms.textContent = String(user.platformCount);
+      const sessions = document.createElement("td"); sessions.textContent = String(user.sessionCount);
+      const created = document.createElement("td"); created.textContent = new Date(user.createdAt).toLocaleDateString();
+      const actions = document.createElement("td"); const select = document.createElement("button"); select.type = "button"; select.className = "admin-select-user"; select.textContent = "VIEW"; select.addEventListener("click", () => loadAdminUser(user.id)); actions.append(select);
+      row.append(account, platforms, sessions, created, actions); return row;
+    }));
+    $("#admin-page").textContent = `PAGE ${result.page} · ${result.total.toLocaleString()} ACCOUNTS`;
+    $("#admin-prev").disabled = result.page <= 1;
+    $("#admin-next").disabled = result.page * result.limit >= result.total;
+  }
+  function adminDetailLine(label, value) { const line = document.createElement("div"); line.className = "admin-detail-line"; const caption = document.createElement("small"); caption.textContent = label; const text = document.createElement("b"); text.textContent = value; line.append(caption, text); return line; }
+  async function loadAdminUser(userId) {
+    try {
+      const user = await adminRequest(`/api/admin/users/${encodeURIComponent(userId)}`);
+      const panel = $("#admin-user-detail"); panel.className = "admin-user-summary";
+      const primary = user.emails.find((email) => email.isPrimary)?.email || user.emails[0]?.email || "No email";
+      panel.replaceChildren(adminDetailLine("PRIMARY ACCOUNT", primary), adminDetailLine("USER ID", user.id), adminDetailLine("JOINED", new Date(user.createdAt).toLocaleString()));
+      const emailsTitle = document.createElement("small"); emailsTitle.textContent = "LINKED EMAILS"; panel.append(emailsTitle);
+      const emails = document.createElement("div"); emails.className = "admin-detail-list";
+      user.emails.forEach((email) => { const row = document.createElement("div"); row.className = "admin-detail-row"; row.textContent = `${email.email} · ${email.isVerified ? "VERIFIED" : "UNVERIFIED"}${email.isPrimary ? " · PRIMARY" : ""}`; emails.append(row); }); panel.append(emails);
+      const platformTitle = document.createElement("small"); platformTitle.textContent = `LINKED PLATFORMS · ${user.platforms.length}`; panel.append(platformTitle);
+      const platforms = document.createElement("div"); platforms.className = "admin-detail-list";
+      user.platforms.forEach((platform) => { const row = document.createElement("div"); row.className = "admin-detail-row"; row.textContent = `${platform.platform} / @${platform.username} · ${platform.syncStatus}${platform.lastSyncedAt ? ` · ${new Date(platform.lastSyncedAt).toLocaleString()}` : ""}`; platforms.append(row); });
+      if (!user.platforms.length) platforms.textContent = "No linked platforms."; panel.append(platforms);
+      const sessionTitle = document.createElement("small"); sessionTitle.textContent = `ACTIVE SESSIONS · ${user.sessions.length}`; panel.append(sessionTitle);
+      const sessions = document.createElement("div"); sessions.className = "admin-detail-list";
+      user.sessions.forEach((session) => { const row = document.createElement("div"); row.className = "admin-detail-row"; row.textContent = `${session.userAgent || "Unknown client"} · expires ${new Date(session.expiresAt).toLocaleString()}`; sessions.append(row); });
+      if (!user.sessions.length) sessions.textContent = "No active sessions."; panel.append(sessions);
+      const revoke = document.createElement("button"); revoke.type = "button"; revoke.className = "admin-action-button"; revoke.textContent = "REVOKE ALL SESSIONS"; revoke.disabled = user.sessions.length === 0;
+      revoke.addEventListener("click", async () => {
+        if (!window.confirm(`Revoke all active sessions for ${primary}? They will need to sign in again.`)) return;
+        try { const result = await adminRequest(`/api/admin/users/${encodeURIComponent(user.id)}/revoke-sessions`, { method: "POST" }); notify(`${result.revoked} session${result.revoked === 1 ? "" : "s"} revoked.`); await loadAdminUser(user.id); await loadAdminUsers(); await loadAdminAudit(); }
+        catch (error) { adminSetNotice(error.message, true); }
+      }); panel.append(revoke);
+    } catch (error) { adminSetNotice(error.message, true); }
+  }
+  async function loadAdminPanel() {
+    adminSetNotice("Loading accounts, active sessions, and security events…");
+    try {
+      const [overview] = await Promise.all([adminRequest("/api/admin/overview"), loadAdminUsers(), loadAdminAudit()]);
+      $("#admin-metrics").replaceChildren(adminMetric("PLAYER ACCOUNTS", overview.users), adminMetric("LINKED PLATFORMS", overview.linkedPlatforms), adminMetric("ACTIVE SESSIONS", overview.activeSessions));
+      adminSetNotice(`Admin access verified for ${adminIdentityEmail} · refreshed ${new Date().toLocaleTimeString()}.`);
+    } catch (error) { adminSetNotice(error.message, true); }
+  }
+
   $("#add-handle").addEventListener("click", () => {
     const name = document.createElement("input"); name.id = "custom-name"; name.maxLength = 30; name.placeholder = "e.g. HackerRank"; name.required = true;
     const handle = document.createElement("input"); handle.id = "custom-handle"; handle.maxLength = 64; handle.placeholder = "your-handle"; handle.required = true; handle.pattern = "[A-Za-z0-9_.-]+";
@@ -152,11 +247,26 @@
     $(".solve-panel .big-number").innerHTML = `${range === "30D" ? "142" : range === "90D" ? "386" : "1,248"} <span>PROBLEMS</span>`;
     $(".solve-panel .mini-cap .positive").textContent = range === "30D" ? "+18.6% ▲" : range === "90D" ? "+14.2% ▲" : "+9.8% ▲";
   }));
-  document.querySelectorAll(".nav-link").forEach((link) => link.addEventListener("click", () => { document.querySelectorAll(".nav-link").forEach((item) => item.classList.toggle("active", item === link)); }));
+  document.querySelectorAll(".nav-link").forEach((link) => link.addEventListener("click", () => {
+    document.querySelectorAll(".nav-link").forEach((item) => item.classList.toggle("active", item === link));
+    if (link !== adminNav) $("#admin-panel").hidden = true;
+  }));
+  adminNav.addEventListener("click", (event) => {
+    event.preventDefault();
+    if (adminNav.hidden) return;
+    $("#admin-panel").hidden = false;
+    loadAdminPanel();
+    $("#admin-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  $("#admin-refresh").addEventListener("click", loadAdminPanel);
+  $("#admin-search").addEventListener("input", () => { clearTimeout(adminSearchTimer); adminPage = 1; adminSearchTimer = setTimeout(() => loadAdminUsers().catch((error) => adminSetNotice(error.message, true)), 220); });
+  $("#admin-prev").addEventListener("click", () => { if (adminPage > 1) { adminPage -= 1; loadAdminUsers().catch((error) => adminSetNotice(error.message, true)); } });
+  $("#admin-next").addEventListener("click", () => { adminPage += 1; loadAdminUsers().catch((error) => adminSetNotice(error.message, true)); });
+  $("#admin-audit-filter").addEventListener("change", () => loadAdminAudit().catch((error) => adminSetNotice(error.message, true)));
   let registerMode = false;
   const gate = $("#auth-gate");
-  function showDashboard() { gate.hidden = true; document.querySelector(".rail").hidden = false; document.querySelector(".main").hidden = false; }
-  if (sessionStorage.getItem("cpHudAccess")) showDashboard();
+  function showDashboard(token) { gate.hidden = true; document.querySelector(".rail").hidden = false; document.querySelector(".main").hidden = false; checkAdminAccess(token || sessionStorage.getItem("cpHudAccess")); }
+  if (sessionStorage.getItem("cpHudAccess")) showDashboard(sessionStorage.getItem("cpHudAccess"));
   else { document.querySelector(".rail").hidden = true; document.querySelector(".main").hidden = true; }
   $("#auth-switch").addEventListener("click", () => {
     registerMode = !registerMode;
@@ -181,7 +291,7 @@
       const result = await response.json().catch(() => ({}));
       if (registerMode) { if (!response.ok) throw new Error(result.message || (result.error === "account_exists" ? "An account already exists for this email. Sign in instead." : "Could not create account.")); error.textContent = result.message || "Account request received. Verify your email before signing in."; return; }
       if (!response.ok) throw new Error(result.message || (result.error === "account_not_found" ? "No CP HUD account exists for this email. Create an account first." : result.error === "invalid_password" ? "The password is incorrect for this account." : result.error === "email_not_verified" ? "Verify your email before signing in." : "Could not sign in."));
-      sessionStorage.setItem("cpHudAccess", result.accessToken); showDashboard(); notify("Welcome back. Player profile unlocked.");
+      sessionStorage.setItem("cpHudAccess", result.accessToken); showDashboard(result.accessToken); notify("Welcome back. Player profile unlocked.");
     } catch (err) { error.textContent = err instanceof TypeError ? "CP HUD can’t reach the account service right now. Start the API and try again." : err.message || "Sign in failed. Try again."; }
     finally { button.disabled = false; }
   });
@@ -191,7 +301,7 @@
       const result = await fetch("/api/auth/google", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:response.credential})});
       const data = await result.json().catch(() => ({}));
       if (!result.ok) throw new Error(data.message || (data.error === "google_auth_not_configured" ? "Google sign-in is not configured on the server yet." : "Google sign-in could not be completed."));
-      sessionStorage.setItem("cpHudAccess", data.accessToken); showDashboard(); notify("Google account verified. Welcome to CP HUD.");
+      sessionStorage.setItem("cpHudAccess", data.accessToken); showDashboard(data.accessToken); notify("Google account verified. Welcome to CP HUD.");
     } catch (err) { error.textContent = err instanceof TypeError ? "CP HUD can’t reach the account service right now. Start the API and try again." : err.message || "Google sign-in failed."; }
   }
   const googleClientId = "509638593135-albh5q2pv6dtgcajhemm9djksvsrdc04.apps.googleusercontent.com";

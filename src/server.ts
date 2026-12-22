@@ -1,5 +1,5 @@
 import Fastify from 'fastify'; import cookie from '@fastify/cookie'; import cors from '@fastify/cors'; import helmet from '@fastify/helmet'; import rateLimit from '@fastify/rate-limit'; import swagger from '@fastify/swagger'; import swaggerUi from '@fastify/swagger-ui'; import fastifyStatic from '@fastify/static'; import {OAuth2Client} from 'google-auth-library'; import {Prisma} from '@prisma/client'; import {join} from 'node:path'; import {z} from 'zod'; import argon2 from 'argon2'; import {createHash,randomBytes} from 'node:crypto'; import {SignJWT} from 'jose';
-import {config} from './lib/config.js'; import {prisma} from './lib/db.js'; import {authenticate,type AuthRequest} from './modules/security/authenticate.js'; import {audit} from './modules/security/audit.js'; import {adapters,parseProfile,type Platform} from './modules/platforms/adapters.js'; import {isSupportedEmailProvider} from './modules/auth/email-provider.js';
+import {config} from './lib/config.js'; import {prisma} from './lib/db.js'; import {authenticate,type AuthRequest} from './modules/security/authenticate.js'; import {requireAdmin} from './modules/security/require-admin.js'; import {audit} from './modules/security/audit.js'; import {adapters,parseProfile,type Platform} from './modules/platforms/adapters.js'; import {isSupportedEmailProvider} from './modules/auth/email-provider.js';
 const app=Fastify({logger:true,bodyLimit:32_768,trustProxy:false});
 const googleClient=config.GOOGLE_CLIENT_ID?new OAuth2Client(config.GOOGLE_CLIENT_ID):null;
 await app.register(helmet,{contentSecurityPolicy:false}); await app.register(cors,{origin:config.WEB_ORIGIN,credentials:true}); await app.register(cookie); await app.register(rateLimit,{max:100,timeWindow:'1 minute'}); await app.register(swagger,{openapi:{info:{title:'CP HUD API',version:'1.0.0',description:'UI-agnostic competitive programming analytics API'},servers:[{url:`http://localhost:${config.PORT}`}],components:{securitySchemes:{bearerAuth:{type:'http',scheme:'bearer',bearerFormat:'JWT'}}}}}); await app.register(swaggerUi,{routePrefix:'/docs'});
@@ -8,6 +8,51 @@ app.addHook('preHandler',async(req,reply)=>{if(!req.url.startsWith('/api/'))retu
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');const secret=new TextEncoder().encode(config.JWT_SECRET);const access=async(userId:string)=>new SignJWT({}).setProtectedHeader({alg:'HS256'}).setSubject(userId).setIssuedAt().setExpirationTime(config.ACCESS_TOKEN_TTL).sign(secret);const cookieOpts={httpOnly:true,secure:config.COOKIE_SECURE,sameSite:'strict' as const,path:'/api/auth',maxAge:60*60*24*30};
 const body=(schema:z.ZodTypeAny,req:AuthRequest,reply:any)=>{const r=schema.safeParse(req.body);if(!r.success){reply.code(400).send({error:'invalid_request',issues:r.error.issues});return null}return r.data};
 app.get('/health',async()=>({ok:true,service:'cp-hud-api'}));
+const adminAccess={preHandler:[authenticate,requireAdmin]};
+app.get('/api/admin/me',adminAccess,async(req:AuthRequest)=>({isAdmin:true,email:config.ADMIN_EMAIL.toLowerCase(),userId:req.userId}));
+app.get('/api/admin/overview',adminAccess,async()=>{
+  const now=new Date();
+  const [users,linkedPlatforms,activeSessions,recentAudit]=await Promise.all([
+    prisma.user.count(),
+    prisma.linkedPlatform.count(),
+    prisma.session.count({where:{revokedAt:null,expiresAt:{gt:now}}}),
+    prisma.auditLog.findMany({orderBy:{createdAt:'desc'},take:10,select:{id:true,action:true,subject:true,userId:true,metadata:true,createdAt:true}}),
+  ]);
+  return{users,linkedPlatforms,activeSessions,recentAudit};
+});
+app.get('/api/admin/users',adminAccess,async(req,reply)=>{
+  const parsed=z.object({search:z.string().trim().max(120).optional(),page:z.coerce.number().int().min(1).max(100000).default(1),limit:z.coerce.number().int().min(1).max(100).default(25)}).safeParse(req.query);
+  if(!parsed.success)return reply.code(400).send({error:'invalid_request',issues:parsed.error.issues});
+  const {search,page,limit}=parsed.data;
+  const where=search?{emails:{some:{email:{contains:search,mode:'insensitive' as const}}}}:{};
+  const [items,total]=await Promise.all([
+    prisma.user.findMany({where,skip:(page-1)*limit,take:limit,orderBy:{createdAt:'desc'},select:{id:true,createdAt:true,emails:{select:{email:true,isPrimary:true,isVerified:true}},_count:{select:{platforms:true,sessions:true}}}}),
+    prisma.user.count({where}),
+  ]);
+  return{items:items.map(user=>({id:user.id,createdAt:user.createdAt,emails:user.emails,platformCount:user._count.platforms,sessionCount:user._count.sessions})),total,page,limit};
+});
+app.get('/api/admin/users/:userId',adminAccess,async(req,reply)=>{
+  const parsed=z.object({userId:z.string().min(1).max(64)}).safeParse(req.params);
+  if(!parsed.success)return reply.code(400).send({error:'invalid_request'});
+  const user=await prisma.user.findUnique({where:{id:parsed.data.userId},select:{id:true,createdAt:true,emails:{select:{id:true,email:true,isPrimary:true,isVerified:true,verifiedAt:true,createdAt:true}},platforms:{select:{id:true,platform:true,username:true,profileUrl:true,syncStatus:true,lastSyncedAt:true,createdAt:true},orderBy:{createdAt:'desc'}},sessions:{where:{revokedAt:null,expiresAt:{gt:new Date()}},select:{id:true,userAgent:true,createdAt:true,expiresAt:true},orderBy:{createdAt:'desc'}}}});
+  if(!user)return reply.code(404).send({error:'user_not_found'});
+  return user;
+});
+app.post('/api/admin/users/:userId/revoke-sessions',{...adminAccess,config:{rateLimit:{max:10,timeWindow:'1 minute'}}},async(req:AuthRequest,reply)=>{
+  const parsed=z.object({userId:z.string().min(1).max(64)}).safeParse(req.params);
+  if(!parsed.success)return reply.code(400).send({error:'invalid_request'});
+  const exists=await prisma.user.findUnique({where:{id:parsed.data.userId},select:{id:true}});
+  if(!exists)return reply.code(404).send({error:'user_not_found'});
+  const revokedAt=new Date();
+  const result=await prisma.session.updateMany({where:{userId:parsed.data.userId,revokedAt:null,expiresAt:{gt:revokedAt}},data:{revokedAt}});
+  await audit('admin_sessions_revoked',req.userId,parsed.data.userId,req.ip,{count:result.count});
+  return{revoked:result.count};
+});
+app.get('/api/admin/audit',adminAccess,async(req,reply)=>{
+  const parsed=z.object({action:z.string().trim().min(1).max(80).optional(),limit:z.coerce.number().int().min(1).max(100).default(50)}).safeParse(req.query);
+  if(!parsed.success)return reply.code(400).send({error:'invalid_request',issues:parsed.error.issues});
+  return{items:await prisma.auditLog.findMany({where:parsed.data.action?{action:parsed.data.action}:undefined,orderBy:{createdAt:'desc'},take:parsed.data.limit,select:{id:true,action:true,userId:true,subject:true,ipHash:true,metadata:true,createdAt:true}})};
+});
 app.post('/api/compiler/run',{preHandler:authenticate,config:{rateLimit:{max:8,timeWindow:'1 minute'}}},async(req:AuthRequest,reply)=>{const parsed=body(z.object({language:z.literal('java'),code:z.string().min(1).max(12000),stdin:z.string().max(4000).default('')}),req,reply) as any;if(!parsed)return;if(!config.PISTON_URL)return reply.code(503).send({error:'compiler_not_configured',message:'Java compiler sandbox is not configured.'});try{const base=config.PISTON_URL.replace(/\/$/,'');const rr=await fetch(`${base}/api/v2/runtimes`,{signal:AbortSignal.timeout(5000),redirect:'error'});if(!rr.ok)throw Error('sandbox_unavailable');const runtimes=await rr.json() as Array<{language:string;version:string}>;const java=runtimes.find(x=>x.language.toLowerCase()==='java');if(!java)return reply.code(503).send({error:'java_runtime_missing',message:'Java runtime is not installed in the compiler sandbox.'});const response=await fetch(`${base}/api/v2/execute`,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(12000),redirect:'error',body:JSON.stringify({language:'java',version:java.version,files:[{name:'Main.java',content:parsed.code}],stdin:parsed.stdin,compile_timeout:8000,run_timeout:3000,run_memory_limit:268435456,compile_memory_limit:536870912})});if(!response.ok)throw Error('sandbox_unavailable');const result=await response.json() as any;return{compile:{output:String(result.compile?.output||'').slice(0,12000),code:result.compile?.code??null},run:{stdout:String(result.run?.stdout||'').slice(0,12000),stderr:String(result.run?.stderr||'').slice(0,12000),output:String(result.run?.output||'').slice(0,12000),code:result.run?.code??null,signal:result.run?.signal??null},runtime:{language:'Java',version:java.version}}}catch(error){req.log.warn({err:error},'java compiler request failed');return reply.code(502).send({error:'compiler_unavailable',message:'The Java sandbox is unavailable. Try again shortly.'})}});
 app.post('/api/auth/register',{config:{rateLimit:{max:5,timeWindow:'1 hour'}}},async(req,reply)=>{const b=body(z.object({email:z.string().email().max(254),password:z.string().min(12).max(128)}),req,reply) as any;if(!b)return;const email=b.email.toLowerCase();if(!isSupportedEmailProvider(email))return reply.code(400).send({error:'unsupported_email_provider',message:'Use a supported email provider such as Gmail, Yahoo, Zoho, Outlook, iCloud, Proton Mail, AOL, GMX, or Fastmail.'});const existing=await prisma.userEmail.findUnique({where:{email}});if(existing)return reply.code(409).send({error:'account_exists',message:'An account already exists for this email. Sign in instead.'});const token=randomBytes(32).toString('base64url');const pw=await argon2.hash(b.password,{type:argon2.argon2id,memoryCost:65536,timeCost:3,parallelism:1});const user=await prisma.user.create({data:{passwordHash:pw,emails:{create:{email,isPrimary:true,verificationHash:hash(token),verificationExpiresAt:new Date(Date.now()+86400000)}}}});await audit('register',user.id,undefined,req.ip);req.log.info({email,verificationToken:config.NODE_ENV==='development'?token:undefined},'verification delivery adapter required');return reply.code(202).send({message:'If the address can be registered, verification instructions will be sent.'})});
 app.post('/api/auth/verify-email',async(req,reply)=>{const b=body(z.object({token:z.string().min(32).max(128)}),req as AuthRequest,reply) as any;if(!b)return;const email=await prisma.userEmail.findFirst({where:{verificationHash:hash(b.token),verificationExpiresAt:{gt:new Date()}}});if(email){await prisma.userEmail.update({where:{id:email.id},data:{isVerified:true,verifiedAt:new Date(),verificationHash:null,verificationExpiresAt:null}});await audit('email_verified',email.userId)}return{message:'If the verification token is valid, the email is verified.'}});
