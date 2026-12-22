@@ -203,5 +203,39 @@
   },100);
   setTimeout(() => clearInterval(googleBoot),10000);
   $("#auth-legal a").addEventListener("click", (event) => { event.preventDefault(); $("#auth-error").textContent = "Security: Argon2id passwords, verified email login, rotated HttpOnly sessions, CSRF checks, and audit logging."; });
+  async function runJava() {
+    const output = $("#compiler-output");
+    const buttons = [$("#run-sample"), $("#submit-sample")];
+    const token = sessionStorage.getItem("cpHudAccess");
+    output.dataset.state = "running";
+    output.textContent = "Compiling and running Java…";
+    buttons.forEach((button) => { button.disabled = true; });
+    try {
+      const response = await fetch("/api/compiler/run", {
+        method: "POST",
+        headers: {"Content-Type":"application/json", ...(token ? {Authorization:`Bearer ${token}`} : {})},
+        body: JSON.stringify({language:"java", code:$("#java-code").value, stdin:$("#java-stdin").value})
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || (response.status === 401 ? "Sign in again to use the Java compiler." : "The Java compiler could not run this code."));
+      const compileText = result.compile?.output || "";
+      const runText = result.run?.output || result.run?.stdout || result.run?.stderr || "Program finished with no output.";
+      const failed = (result.compile?.code != null && result.compile.code !== 0) || (result.run?.code != null && result.run.code !== 0) || result.run?.signal;
+      output.textContent = [compileText && `COMPILER\n${compileText}`, runText && `OUTPUT\n${runText}`].filter(Boolean).join("\n\n");
+      output.dataset.state = failed ? "error" : "success";
+    } catch (error) {
+      output.textContent = error instanceof TypeError ? "Could not reach CP HUD. Check the API deployment and try again." : error.message || "Java compiler request failed.";
+      output.dataset.state = "error";
+    } finally { buttons.forEach((button) => { button.disabled = false; }); }
+  }
+  $("#run-sample").addEventListener("click", runJava);
+  $("#submit-sample").addEventListener("click", () => {
+    const output = $("#compiler-output");
+    output.textContent = "Output cleared. Ready to compile Java.";
+    output.dataset.state = "";
+  });
+  $("#java-code").addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); runJava(); }
+  });
   loadDashboard();
 })();
