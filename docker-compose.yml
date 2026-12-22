@@ -6,9 +6,17 @@ services:
     environment:
       DATABASE_URL: postgresql://cphud:${POSTGRES_PASSWORD:-cphud_dev_password}@postgres:5432/cphud
       REDIS_URL: redis://redis:6379
+      PISTON_URL: http://piston:2000
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_started}
+    restart: unless-stopped
+  piston:
+    image: ghcr.io/engineer-man/piston:latest
+    profiles: ["compiler"]
+    privileged: true
+    ports: ["127.0.0.1:2000:2000"]
+    volumes: ["piston-packages:/piston/packages"]
     restart: unless-stopped
   postgres:
     image: postgres:16-alpine
@@ -22,4 +30,4 @@ services:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
     volumes: ["cp-hud-cache:/data"]
-volumes: {cp-hud-db: {}, cp-hud-cache: {}}
+volumes: {cp-hud-db: {}, cp-hud-cache: {}, piston-packages: {}}

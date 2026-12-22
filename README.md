@@ -20,6 +20,21 @@ Then apply the seed with `npm install && npm run db:seed` from a host with Node 
 - `GET /api/analytics/overview`, `/topics`, `/recommendations`
 - `POST/GET /api/contests/log`
 
+## Java compiler
+
+The workspace runs Java source through the authenticated `POST /api/compiler/run` endpoint. The API accepts `{ "language": "java", "code": "...", "stdin": "..." }`, enforces a 12 KB source limit, 4 KB stdin limit, 8-second compile limit, 3-second run limit, and an 8 requests/minute user limit. Java execution happens in a separate Piston sandbox; the API process never executes submitted code itself.
+
+For local Docker Compose, start the sandbox profile with `docker compose --profile compiler up -d`. Piston starts with no language runtimes installed, so install a Java runtime from its package list (choose the `java` entry and a version marked available):
+
+```sh
+curl http://localhost:2000/api/v2/packages
+curl -X POST http://localhost:2000/api/v2/packages \
+  -H 'Content-Type: application/json' \
+  -d '{"language":"java","version":"<available-java-version>"}'
+```
+
+The Piston API is bound to localhost in Compose and should not be exposed publicly without a secured proxy and network policy. For Vercel, set `PISTON_URL` to a restricted HTTPS endpoint for a separately hosted Piston instance with Java installed; Vercel does not host the execution sandbox. The compiler returns a clear configuration error until that endpoint is set.
+
 Import `postman/CP-HUD.postman_collection.json` into Postman. Set its access token variable from login response and copy the HttpOnly refresh cookie plus `x-csrf-token` response header when testing refresh/logout. Swagger UI: `http://localhost:3000/docs`.
 
 ## Security model
