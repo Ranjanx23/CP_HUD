@@ -295,23 +295,6 @@
     } catch (err) { error.textContent = err instanceof TypeError ? "CP HUD can’t reach the account service right now. Start the API and try again." : err.message || "Sign in failed. Try again."; }
     finally { button.disabled = false; }
   });
-  async function googleCredential(response) {
-    const error = $("#auth-error"); error.textContent = "";
-    try {
-      const result = await fetch("/api/auth/google", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:response.credential})});
-      const data = await result.json().catch(() => ({}));
-      if (!result.ok) throw new Error(data.message || (data.error === "google_auth_not_configured" ? "Google sign-in is not configured on the server yet." : "Google sign-in could not be completed."));
-      sessionStorage.setItem("cpHudAccess", data.accessToken); showDashboard(data.accessToken); notify("Google account verified. Welcome to CP HUD.");
-    } catch (err) { error.textContent = err instanceof TypeError ? "CP HUD can’t reach the account service right now. Start the API and try again." : err.message || "Google sign-in failed."; }
-  }
-  const googleClientId = "509638593135-albh5q2pv6dtgcajhemm9djksvsrdc04.apps.googleusercontent.com";
-  const googleBoot = setInterval(() => {
-    if (!window.google?.accounts?.id) return;
-    clearInterval(googleBoot);
-    window.google.accounts.id.initialize({client_id:googleClientId,callback:googleCredential,auto_select:false});
-    window.google.accounts.id.renderButton($("#google-signin"),{type:"standard",theme:"filled_black",size:"large",shape:"rectangular",text:"continue_with",width:340});
-  },100);
-  setTimeout(() => clearInterval(googleBoot),10000);
   $("#auth-legal a").addEventListener("click", (event) => { event.preventDefault(); $("#auth-error").textContent = "Security: Argon2id passwords, verified email login, rotated HttpOnly sessions, CSRF checks, and audit logging."; });
   async function runJava() {
     const output = $("#compiler-output");
